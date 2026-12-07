@@ -1,0 +1,850 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barbot QuikShake S3 · שייקר קוקטיילים רובוטי · תלת מימד</title>
+<style>
+  :root {
+    --bg: #0e0f11; --panel: #16181bcc; --line: #2a2d32; --text: #c9ccd1; --strong: #f2f3f5; --muted: #7c8189; --accent: #4fa3ff; --ok: #3fbf6a; --warn: #ff5d6c;
+    --font: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; --mono: ui-monospace, Consolas, monospace;
+  }
+  body[data-theme="light"] { --bg: #f3f3f0; --panel: #ffffffd9; --line: #dedfe2; --text: #4a4d52; --strong: #16171a; --muted: #8a8e95; --accent: #1f6fd1; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); overflow: hidden; }
+  #scene { position: fixed; inset: 0; }
+  header { position: fixed; top: 16px; inset-inline: 20px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 600; color: var(--strong); }
+  header .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  header .tools { display: flex; gap: 8px; align-items: center; pointer-events: auto; }
+  .brand { display: flex; align-items: center; gap: 10px; direction: ltr; margin-inline-start: 10px; padding-inline-start: 18px; border-inline-start: 1px solid var(--line); text-decoration: none; }
+  .brand svg { width: 38px; height: 38px; flex: none; filter: drop-shadow(0 2px 6px #e8662a55); }
+  .brand .bname { display: flex; flex-direction: column; line-height: 1.05; }
+  .brand .bmark { font: 800 11px var(--font); letter-spacing: .28em; color: #e8662a; }
+  .brand .bmodel { font: 300 19px var(--font); color: var(--strong); letter-spacing: .01em; }
+  .brand .bmodel b { font-weight: 800; }
+  button { font: 500 13px var(--font); color: var(--strong); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; cursor: pointer; backdrop-filter: blur(8px); }
+  button:hover { border-color: var(--muted); }
+  button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  #story { position: fixed; top: 76px; inset-inline-start: 20px; width: min(380px, calc(100vw - 40px)); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; backdrop-filter: blur(10px); }
+  #story .count { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: .08em; }
+  #story h2 { margin: 6px 0 8px; font-size: 18px; color: var(--strong); line-height: 1.35; }
+  #story p { margin: 0; font-size: 14px; line-height: 1.6; }
+  #story .parts { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+  #story .parts span[data-part="controller"] { cursor: pointer; text-decoration: underline dotted; }
+  #story .parts span { font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--accent); }
+  #status { position: fixed; top: 76px; inset-inline-end: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 12px; min-width: 200px; backdrop-filter: blur(10px); }
+  #status .row { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; }
+  #status .row b { color: var(--strong); font-weight: 600; }
+  #status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-inline-end: 6px; vertical-align: middle; }
+  #status .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  #status .dot.closed { background: var(--warn); }
+  nav { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px; backdrop-filter: blur(10px); max-width: calc(100vw - 24px); overflow-x: auto; }
+  nav .step { display: flex; align-items: center; gap: 8px; background: transparent; border: 1px solid transparent; padding: 7px 10px; white-space: nowrap; }
+  nav .step .n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); font: 600 11px var(--mono); color: var(--muted); }
+  nav .step[aria-current="step"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  nav .step[aria-current="step"] .n { background: var(--accent); color: #fff; border-color: var(--accent); }
+  nav .step.done .n { color: var(--accent); border-color: var(--accent); }
+  nav .sep { width: 1px; height: 26px; background: var(--line); margin: 0 4px; }
+  #hint { position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--muted); pointer-events: none; }
+  #tip { position: fixed; pointer-events: none; background: var(--panel); border: 1px solid var(--accent); color: var(--strong); font-size: 12px; padding: 5px 9px; border-radius: 8px; transform: translate(-50%, -130%); display: none; white-space: nowrap; }
+  #progress { position: fixed; bottom: 0; left: 0; height: 3px; background: var(--accent); width: 0; transition: width .2s linear; }
+  html:has(body.print) { background: #fff; } body.print { background: #fff; }
+  body.print header, body.print #story, body.print #status, body.print nav, body.print #hint, body.print #tip, body.print #progress { display: none !important; }
+  #nogl { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 30px; }
+  @media (max-width: 760px) { #status { display: none; } nav .step .t { display: none; } #story { top: 70px; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+</head>
+<body data-theme="dark">
+<script>if (new URLSearchParams(location.search).get("print") === "1") document.body.classList.add("print");</script>
+<div id="scene"></div>
+<header>
+  <div><h1>שייקר קוקטיילים רובוטי</h1><div class="sub">תהליך הפעולה שלב אחר שלב, כפי שהלקוח רואה אותו · קונספט</div></div>
+  <div class="tools">
+    <button id="present" aria-pressed="false">הצג ▸</button>
+    <button id="xray" aria-pressed="false" title="קיצור: X">הצג בקר</button>
+    <button id="reset">איפוס מבט</button>
+    <button id="theme" aria-pressed="true">מצב כהה</button>
+    <div class="brand" aria-label="Barbot QuikShake S3">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <rect width="40" height="40" rx="10" fill="#e8662a"/>
+        <path d="M11 12 H29 L20 23 Z" fill="#fff"/>
+        <path d="M14.2 15.9 H25.8 L20 22.6 Z" fill="#ffd9c4"/>
+        <rect x="19.1" y="22.5" width="1.8" height="7" fill="#fff"/>
+        <rect x="15" y="29" width="10" height="1.9" rx=".95" fill="#fff"/>
+        <circle cx="26.5" cy="10" r="2.1" fill="none" stroke="#fff" stroke-width="1.4"/>
+        <path d="M7 16 q-2 3 0 6 M33 16 q2 3 0 6" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>
+      </svg>
+      <div class="bname"><span class="bmark">BARBOT</span><span class="bmodel">QuikShake <b>S3</b></span></div>
+    </div>
+  </div>
+</header>
+<section id="story" aria-live="polite">
+  <div class="count" id="count"></div>
+  <h2 id="title"></h2>
+  <p id="body"></p>
+  <div class="parts" id="parts"></div>
+</section>
+<aside id="status">
+  <div class="row"><span>מסך</span><b id="s-screen">—</b></div>
+  <div class="row"><span><i class="dot" id="d-pumps"></i>משאבות</span><b id="s-pumps">כבויות</b></div>
+  <div class="row"><span><i class="dot" id="d-motor"></i>מנוע</span><b id="s-motor">כבוי</b></div>
+  <div class="row"><span><i class="dot closed" id="d-valve"></i>שסתום סולנואיד</span><b id="s-valve">סגור</b></div>
+  <div class="row"><span>שייקר</span><b id="s-cup">0 מ"ל</b></div>
+  <div class="row"><span>כוס הגשה</span><b id="s-glass">0 מ"ל</b></div>
+  <div class="row"><span>פלט בקר</span><b id="s-out">אין</b></div>
+</aside>
+<div id="hint">גרירה לסיבוב · גלגלת או צביטה לזום · לחיצה על חלק מציגה את שמו</div>
+<nav id="nav" aria-label="שלבי התהליך"></nav>
+<div id="tip"></div>
+<div id="progress"></div>
+<div id="nogl"><p>לא ניתן לטעון את התצוגה התלת-ממדית. הדף צריך חיבור לאינטרנט (טעינת Three.js) ודפדפן עם WebGL.</p></div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const PARAMS = new URLSearchParams(location.search);
+const PRINT = PARAMS.get("print") === "1";
+// ---------------------------------------------------------------- content
+const STEPS = [
+  { short: "הכנסת צינורות", title: "הכנסת צינורות המשאבות לבקבוקים", body: "מכניסים את צינורות היניקה של המשאבות התחתונות לתוך בקבוקי השתייה, עד לתחתית הבקבוק.", parts: ["pumps", "inlet", "bottles"], view: "bottles", dur: 3.2 },
+  { short: "בחירת משקה", title: "בחירת משקה ואישור", body: "הלקוח בוחר משקה במסך המגע העליון מבין כמה אופציות ולוחץ על \"אישור בחירה\". על המסך מופיעה ההודעה \"משקה בתהליך\", ושסתום הסולנואיד נשאר סגור.", parts: ["screen", "valve"], view: "screen", dur: 5.0 },
+  { short: "שאיבת מרכיבים", title: "שאיבת המרכיבים למכל השייקר", body: "הבקר מפעיל את המשאבות המתאימות לפי המתכון. הנוזלים נשאבים מהבקבוקים האחוריים דרך הצינורות וזורמים אל חלקו העליון של מכל השייקר.", parts: ["controller", "pumps", "outlet", "cup", "cuplid"], view: "pumping", dur: 6.0 },
+  { short: "שקשוק", title: "שקשוק השייקר", body: "לאחר סיום המילוי הבקר מפעיל את המנוע הרקופרוקטיבי שבבסיס. המוט הפונה כלפי מעלה מניע את בסיס השייקר ואת המכל מעלה ומטה, והעגלה על המסילה הליניארית שומרת על יציבות התנועה.", parts: ["motor", "rod", "rail", "cup"], view: "shake", dur: 5.0 },
+  { short: "עצירה קצרה", title: "עצירה קצרה", body: "המנוע עוצר בסיום זמן השקשוק, והנוזל מתייצב בתוך המכל כדי למנוע התזות.", parts: ["cup", "motor"], view: "cup", dur: 3.0 },
+  { short: "מזיגה", title: "מזיגה לכוס ההגשה", body: "הבקר פותח את שסתום הסולנואיד שבתחתית השייקר, והמשקה המעורבב זורם דרך הפייה המשופעת אל כוס ההגשה שמונחת בבסיס.", parts: ["valve", "glass", "cup"], view: "pour", dur: 4.5 },
+  { short: "סיום", title: "סיום והכנה להזמנה הבאה", body: "שסתום הסולנואיד נסגר, על המסך מוצג שהמשקה מוכן, והלקוח יכול לקחת את הכוס.", parts: ["screen", "glass", "valve"], view: "overview", dur: 4.0 },
+];
+const PART_NAMES = {
+  base: "פלטת בסיס", panel: "לוח אחורי (מארז פלסטיק)", rail: "מסילה ליניארית ועגלה", cup: "מכל השייקר", cuplid: "מכסה השייקר וחיבורי הצינורות", holder: "בסיס הברגה של המכל", power: "שקע מתח 12V ומתג הפעלה", adapter: "מתאם 12V (ממיר מתח)", box: "אריזה", valve: "שסתום סולנואיד ופייה משופעת",
+  motor: "מנוע רקופרוקטיבי", rod: "מוט וזרוע הנעה", glass: "כוס הגשה", bottles: "בקבוקי שתייה", pumps: "משאבות", inlet: "צינורות יניקה (בקבוק → משאבה)",
+  outlet: "צינורות סיליקון (משאבה → מכסה)", housing: "מארז עליון", screen: "מסך מגע", controller: "בקר (Arduino)",
+};
+const DRINKS = [
+  { name: "רום", color: "#d98e3e", ml: 45 },
+  { name: "בלו קורסאו", color: "#3aa2f2", ml: 30 },
+  { name: "קמפרי", color: "#ec4a60", ml: 15 },
+];
+const MENU = ["Sunset", "Blue Lagoon", "House mix"];
+const CHOSEN = 2;
+const TOTAL = DRINKS.reduce((a, d) => a + d.ml, 0);
+
+// ---------------------------------------------------------------- renderer
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ antialias: true }); } catch (e) { document.getElementById("nogl").style.display = "grid"; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById("scene").appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 5, 6000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.minDistance = 200;
+controls.maxDistance = 2200;
+controls.maxPolarAngle = Math.PI * 0.52;
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0x404048, 1.1);
+scene.add(hemi);
+const key = new THREE.DirectionalLight(0xffffff, 1.6);
+key.position.set(500, 900, 700);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -500, right: 500, top: 700, bottom: -300, near: 100, far: 2500 });
+scene.add(key);
+const fill = new THREE.DirectionalLight(0xbfd6ff, 0.5);
+fill.position.set(-600, 300, 400);
+scene.add(fill);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(1400, 64), new THREE.ShadowMaterial({ opacity: 0.25 }));
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = -18.5;
+floor.receiveShadow = true;
+scene.add(floor);
+let grid = null;
+function makeGrid([major, minor]) {
+  if (grid) { scene.remove(grid); grid.geometry.dispose(); grid.material.dispose(); }
+  grid = new THREE.GridHelper(1600, 40, major, minor);
+  grid.material.transparent = true; grid.material.opacity = 0.6;
+  grid.position.y = -18.4;
+  scene.add(grid);
+}
+
+// ---------------------------------------------------------------- materials (themeable)
+const THEMES = {
+  dark: { bg: 0x0e0f11, body: 0x2a2d32, frame: 0x3a3e45, base: 0x1f2125, black: 0x141416, edge: 0x6b717b, glass: 0x9fc7ff, alu: 0x8d939c, screenBg: "#0b1320", grid: [0x2a2d32, 0x1c1e22] },
+  light: { bg: 0xf3f3f0, body: 0xeeeeea, frame: 0xd8d9dc, base: 0xe4e4e0, black: 0x26262a, edge: 0x3a3d42, glass: 0xbfdcff, alu: 0xb8bcc2, screenBg: "#1d2430", grid: [0xd6d7d9, 0xe6e7e8] },
+};
+const M = {
+  body: new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.05 }),
+  frame: new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.2 }),
+  base: new THREE.MeshStandardMaterial({ roughness: 0.7 }),
+  black: new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.1 }),
+  alu: new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0.8 }),
+  rod: new THREE.MeshStandardMaterial({ color: 0xd9dde3, roughness: 0.2, metalness: 0.9 }),
+  glass: new THREE.MeshPhysicalMaterial({ transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0, side: THREE.DoubleSide, depthWrite: false }),
+  tube: new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, roughness: 0.2 }),
+  board: new THREE.MeshStandardMaterial({ color: 0x1d6f93, roughness: 0.6 }),
+  house: new THREE.MeshStandardMaterial({ roughness: 0.6, metalness: 0.05, transparent: true, opacity: 1 }),
+  edge: new THREE.LineBasicMaterial({ transparent: true, opacity: 0.55 }),
+};
+const EDGE_ACCENT = new THREE.LineBasicMaterial({ color: 0x4fa3ff });
+
+// world (x, depth y, up z) in mm -> three (x, up, depth)
+const V = (x, y, z) => new THREE.Vector3(x, z, y);
+const parts = {};
+const pickable = [];
+function register(part, mesh, edges = true) {
+  (parts[part] ||= []).push(mesh);
+  mesh.userData.part = part;
+  mesh.castShadow = mesh.receiveShadow = true;
+  if (edges && mesh.geometry) {
+    const lines = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 28), M.edge);
+    lines.userData.edge = true;
+    mesh.add(lines);
+  }
+  pickable.push(mesh);
+  return mesh;
+}
+function box(part, [x0, y0, z0], [x1, y1, z1], mat, parent = scene) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0), mat);
+  m.position.copy(V((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+  parent.add(m);
+  return register(part, m);
+}
+function cyl(part, cx, cy, z0, z1, r0, r1, mat, parent = scene, seg = 48, open = false) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, z1 - z0, seg, 1, open), mat);
+  m.position.copy(V(cx, cy, (z0 + z1) / 2));
+  parent.add(m);
+  return register(part, m, !open);
+}
+function lathe(part, cx, cy, profile, mat, parent = scene, edges = false) {
+  const m = new THREE.Mesh(new THREE.LatheGeometry(profile.map(([z, r]) => new THREE.Vector2(r, z)), 64), mat);
+  m.position.copy(V(cx, cy, 0));
+  parent.add(m);
+  return register(part, m, edges);
+}
+
+// ---------------------------------------------------------------- the machine (same layout as the 2D figure, mm)
+const TOP = 410;
+// base plate and feet
+box("base", [-150, -112, -12], [150, 140, 0], M.base);
+for (const [x, y] of [[-128, -90], [128, -90], [-128, 118], [128, 118]]) cyl("base", x, y, -18, -12, 7, 7, M.black, scene, 24);
+// rear panel
+box("panel", [-150, -108, 0], [150, -98, TOP], M.body);
+// rail
+box("rail", [-62, -40, 0], [-18, 0, 6], M.frame);
+box("rail", [-52, -30, 6], [-28, -10, TOP - 6], M.alu);
+box("rail", [-44, -10, 30], [-36, -6, 344], M.frame);
+box("rail", [-56, -34, TOP - 6], [-24, -6, TOP], M.frame);
+
+// shaker assembly (moves as one)
+const shaker = new THREE.Group();
+scene.add(shaker);
+box("rail", [-50, -6, 205], [-30, 4, 245], M.frame, shaker);
+box("rail", [-45, 4, 216], [-35, 8.7, 234], M.frame, shaker);
+const CUP = { x: -40, y: 50, z0: 162, z1: 300, r0: 36, r1: 46 };
+const cupBody = new THREE.Group(), cupLid = new THREE.Group();
+shaker.add(cupBody, cupLid);
+cyl("holder", CUP.x, CUP.y, 150, 162, 40, 40, M.frame, shaker);
+const cupGlass = cyl("cup", CUP.x, CUP.y, CUP.z0, CUP.z1, CUP.r0, CUP.r1, M.glass, cupBody, 64, true);
+cyl("cup", CUP.x, CUP.y, CUP.z0, CUP.z0 + 2, CUP.r0, CUP.r0, M.glass, cupBody, 64);
+for (const z of [164, 168]) { const th = new THREE.Mesh(new THREE.TorusGeometry(36.2, 0.7, 6, 48), M.frame); th.rotation.x = Math.PI / 2; th.position.copy(V(CUP.x, CUP.y, z)); cupBody.add(th); th.userData.part = "cup"; }
+cyl("cuplid", CUP.x, CUP.y, 300, 306, 47.5, 47.5, M.frame, cupLid);
+lathe("cuplid", CUP.x, CUP.y, [[306, 46], [310, 44], [316, 34], [320, 22], [322, 14], [322, 0]], M.frame, cupLid, true);
+cyl("cuplid", CUP.x, CUP.y, 322, 330, 14, 14, M.frame, cupLid);
+const LID_X = [-48, -40, -32];
+LID_X.forEach((x) => cyl("cuplid", x, CUP.y, 330, 336, 3, 3, M.alu, cupLid, 16));
+const cupLiquid = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.85, roughness: 0.2 }));
+cupLiquid.userData.part = "cup";
+cupBody.add(cupLiquid);
+// valve + nozzle
+cyl("valve", CUP.x, CUP.y, 142, 150, 6, 6, M.alu, shaker, 24);
+box("valve", [-49, 41, 124], [-31, 59, 142], M.black, shaker);
+const NOZ_DIR = new THREE.Vector3(0, 0.4, -1).normalize(); // world (x, y, z)
+const NOZ_O = [-40, 53, 122.1];
+const NOZ_TIP = [NOZ_O[0], NOZ_O[1] + NOZ_DIR.y * 24, NOZ_O[2] + NOZ_DIR.z * 24];
+{
+  const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 24, 20), M.alu);
+  nozzle.position.copy(V(NOZ_O[0], NOZ_O[1] + NOZ_DIR.y * 12, NOZ_O[2] + NOZ_DIR.z * 12));
+  nozzle.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(NOZ_DIR.x, NOZ_DIR.z, NOZ_DIR.y).normalize());
+  shaker.add(nozzle);
+  register("valve", nozzle);
+}
+const valveRing = new THREE.Mesh(new THREE.TorusGeometry(11, 1.2, 8, 40), new THREE.MeshBasicMaterial({ color: 0xff5d6c }));
+valveRing.rotation.x = Math.PI / 2;
+valveRing.position.copy(V(-40, 50, 133));
+valveRing.userData.part = "valve";
+shaker.add(valveRing);
+// arm + clevis
+box("rod", [-0.3, 45, 152], [34, 55, 158], M.frame, shaker);
+box("rod", [34, 44, 150], [46, 56, 160], M.frame, shaker);
+
+// actuator on the base
+box("motor", [14, 24, 0], [66, 76, 4], M.frame);
+box("motor", [19, 29, 4], [61, 71, 10], M.black);
+box("motor", [20, 30, 10], [60, 70, 44], M.black);
+box("motor", [19, 29, 44], [61, 71, 50], M.black);
+cyl("motor", 40, 50, 50, 70, 15, 15, M.frame);
+cyl("motor", 40, 50, 70, 76, 7, 7, M.frame);
+const rod = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 1, 24), M.rod);
+scene.add(rod);
+register("rod", rod, false);
+function setRod(dz) { const h = 150 + dz - 76; rod.scale.y = h; rod.position.copy(V(40, 50, 76 + h / 2)); }
+
+// glass + tray
+box("glass", [-74, 34, 0], [-6, 102, 3], M.frame);
+const GLASS = { x: -40, y: 68, z0: 3, z1: 83, r0: 24, r1: 28 };
+cyl("glass", GLASS.x, GLASS.y, GLASS.z0, GLASS.z1, GLASS.r0, GLASS.r1, M.glass, scene, 64, true);
+cyl("glass", GLASS.x, GLASS.y, GLASS.z0, GLASS.z0 + 4, GLASS.r0, GLASS.r0 + 0.2, M.glass, scene, 64);
+const glassLiquid = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.88, roughness: 0.2 }));
+scene.add(glassLiquid);
+glassLiquid.userData.part = "glass";
+const stream = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 1, 12), new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.9 }));
+scene.add(stream);
+stream.userData.part = "glass";
+
+// bottles, liquids, caps
+const BOTTLES = [0, 52, 104].map((x, i) => ({ x, y: -60, i }));
+const bottleLiquids = [];
+BOTTLES.forEach((b) => {
+  lathe("bottles", b.x, b.y, [[0, 0], [0, 22], [150, 22], [162, 20], [176, 14], [188, 9], [192, 8], [222, 8]], M.glass);
+  cyl("bottles", b.x, b.y, 222, 232, 9.5, 9.5, M.black, scene, 32);
+  const liq = new THREE.Mesh(new THREE.CylinderGeometry(20, 20, 1, 40), new THREE.MeshStandardMaterial({ color: DRINKS[b.i].color, transparent: true, opacity: 0.85, roughness: 0.25 }));
+  scene.add(liq);
+  liq.userData.part = "bottles";
+  bottleLiquids.push(liq);
+  const maxLine = new THREE.Mesh(new THREE.TorusGeometry(22.3, 0.6, 6, 48), M.black);
+  maxLine.rotation.x = Math.PI / 2; maxLine.position.copy(V(b.x, b.y, 140)); maxLine.userData.part = "bottles"; scene.add(maxLine);
+});
+function setBottle(i, ml) { bottleLiquids[i].visible = ml > 1; const h = Math.max(0.5, Math.min(145, ml / 1.257)); bottleLiquids[i].scale.y = h; bottleLiquids[i].position.copy(V(BOTTLES[i].x, BOTTLES[i].y, 3 + h / 2)); }
+
+// pumps
+const PUMP_Z = 268;
+const rotors = [];
+BOTTLES.forEach((b) => {
+  box("pumps", [b.x - 19, -98, PUMP_Z - 8], [b.x + 19, -96, PUMP_Z + 8], M.frame);
+  box("pumps", [b.x - 14, -96, PUMP_Z - 14], [b.x + 14, -80, PUMP_Z + 14], M.black);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(12, 12, 6, 40), M.black);
+  head.rotation.x = Math.PI / 2;
+  head.position.copy(V(b.x, -77, PUMP_Z));
+  scene.add(head);
+  register("pumps", head);
+  const rotor = new THREE.Group();
+  rotor.userData.part = "pumps";
+  rotor.position.copy(V(b.x, -73.6, PUMP_Z));
+  for (let n = 0; n < 3; n++) {
+    const r = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 1.6, 16), M.alu);
+    r.rotation.x = Math.PI / 2;
+    r.position.set(6.5 * Math.cos((n * 2 * Math.PI) / 3), 6.5 * Math.sin((n * 2 * Math.PI) / 3), 0);
+    rotor.add(r);
+  }
+  scene.add(rotor);
+  rotors.push(rotor);
+  cyl("pumps", b.x - 6, -86, PUMP_Z - 20, PUMP_Z - 14, 3, 3, M.alu, scene, 16);
+  cyl("pumps", b.x + 6, -86, PUMP_Z + 14, PUMP_Z + 20, 3, 3, M.alu, scene, 16);
+});
+
+// tubes (rebuilt as they move)
+const TUBE_R = 2.4;
+function tubeMesh(part) { const m = new THREE.Mesh(new THREE.BufferGeometry(), M.tube); scene.add(m); m.userData.part = part; pickable.push(m); (parts[part] ||= []).push(m); return m; }
+const inletTubes = BOTTLES.map(() => tubeMesh("inlet"));
+const outletTubes = BOTTLES.map(() => tubeMesh("outlet"));
+function setTube(mesh, pts) {
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => V(...p)), false, "centripetal");
+  mesh.geometry.dispose();
+  mesh.geometry = new THREE.TubeGeometry(curve, 80, TUBE_R, 10, false);
+  mesh.userData.curve = curve;
+}
+// insertion 0..1: the dip tube goes down through the cap to the bottle floor
+function inletPoints(b, insert) {
+  const tipZ = 252 - insert * 242;
+  const pts = [[b.x - 6, -86, PUMP_Z - 20], [b.x - 6, -86, 238], [b.x - 3, -72, 244], [b.x, -60, 250]];
+  if (tipZ < 249) pts.push([b.x, -60, Math.max(tipZ, 10)]);
+  else pts.push([b.x + 4, -56, 248]);
+  return pts;
+}
+function outletPoints(b, i, dz, up = 0) {
+  const px = b.x + 6, lx = LID_X[i];
+  return [[px, -86, PUMP_Z + 20], [px, -86, 326], [px, -62, 356], [(px + lx) / 2, 0, 378 + dz * 0.2 + up * 0.5], [lx, 50, 380 + dz * 0.25 + up], [lx, 50, 336 + dz + up]];
+}
+// flow beads along the tubes
+const beadGeo = new THREE.SphereGeometry(1.8, 10, 8);
+const beads = BOTTLES.map((b) => {
+  const g = new THREE.Group();
+  for (let n = 0; n < 14; n++) g.add(new THREE.Mesh(beadGeo, new THREE.MeshBasicMaterial({ color: DRINKS[b.i].color })));
+  g.visible = false;
+  g.userData.part = "outlet";
+  scene.add(g);
+  return g;
+});
+
+// upper housing, screen and controller
+const HZ = TOP;
+box("housing", [-150, -98, HZ], [30, 125, HZ + 4], M.house);
+box("housing", [-150, -98, HZ + 4], [-146, 125, 478], M.house);
+box("housing", [-146, -98, HZ + 4], [30, -94, 478], M.house);
+box("housing", [26, -94, HZ + 4], [30, 121, 478], M.house);
+box("housing", [-146, 121, HZ + 4], [30, 125, 478], M.house);
+box("housing", [-24, -30, HZ - 22], [-20, 30, HZ], M.frame);
+const lid = new THREE.Group();
+scene.add(lid);
+box("housing", [-152, -100, 478], [32, 127, 483], M.house, lid);
+box("controller", [-104, -34, HZ + 9], [-36, 19, HZ + 10.6], M.board);
+box("controller", [-80, -14, HZ + 10.6], [-62, -6, HZ + 12.4], M.black);
+box("controller", [-106, 0, HZ + 10.6], [-92, 12, HZ + 17], M.alu);
+box("controller", [-92, -32, HZ + 10.6], [-50, -29, HZ + 19], M.black);
+box("controller", [-20, -40, HZ + 4], [12, -10, HZ + 22], M.frame);
+const boardLed = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 8), new THREE.MeshBasicMaterial({ color: 0x3fbf6a }));
+boardLed.position.copy(V(-44, 10, HZ + 12));
+scene.add(boardLed);
+const OUT_NAMES = ["משאבה 1", "משאבה 2", "משאבה 3", "מנוע", "שסתום"];
+const outLeds = OUT_NAMES.map((_, n) => {
+  const led = new THREE.Mesh(new THREE.BoxGeometry(5, 1.4, 2), new THREE.MeshBasicMaterial({ color: 0x2a3a30 }));
+  led.position.copy(V(-87 + n * 8.5, -30.5, HZ + 19.7));
+  scene.add(led);
+  return led;
+});
+// wires from the relay outputs down through the housing floor
+const wireMat = new THREE.MeshStandardMaterial({ color: 0xd04a3a, roughness: 0.6 });
+[-84, -76, -68, -60, -52].forEach((x, n) => {
+  const c = new THREE.CatmullRomCurve3([V(x, -29, HZ + 14), V(x, -20 + n * 2, HZ + 9), V(x + 2, -12, HZ + 4.5), V(x + 4, -4, HZ + 4.2)]);
+  const w = new THREE.Mesh(new THREE.TubeGeometry(c, 20, 0.7, 6, false), wireMat);
+  scene.add(w); register("controller", w, false);
+});
+// screen: canvas texture on the front face
+const screenCanvas = document.createElement("canvas");
+screenCanvas.width = 1024; screenCanvas.height = 500;
+const sctx = screenCanvas.getContext("2d");
+const screenTex = new THREE.CanvasTexture(screenCanvas);
+screenTex.colorSpace = THREE.SRGBColorSpace;
+const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(98, 48), new THREE.MeshBasicMaterial({ map: screenTex }));
+screenMesh.position.copy(V(-79, 125.4, 446));
+scene.add(screenMesh);
+register("screen", screenMesh, false);
+box("screen", [-132, 125, 418], [-26, 125.3, 474], M.black);
+
+// power: DC jack and rocker switch on the back of the rear panel, external 12 V adapter
+const JACK = [110, -108, 34];
+{
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 5, 28), M.alu);
+  sleeve.rotation.x = Math.PI / 2; sleeve.position.copy(V(JACK[0], JACK[1] - 2.5, JACK[2])); scene.add(sleeve); register("power", sleeve);
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 1, 20), M.black);
+  hole.rotation.x = Math.PI / 2; hole.position.copy(V(JACK[0], JACK[1] - 5.2, JACK[2])); scene.add(hole); register("power", hole, false);
+  box("power", [96, -111, 56], [124, -108, 76], M.black);
+  box("power", [100, -114, 60], [120, -111, 72], M.frame);
+  box("power", [60, -109, 18], [150, -108, 22], M.frame);
+}
+const adapter = new THREE.Group();
+scene.add(adapter);
+box("adapter", [40, -330, -18], [150, -280, 14], M.black, adapter);
+box("adapter", [110, -322, 14], [142, -288, 14.6], M.frame, adapter);
+const dcPlug = new THREE.Group();
+adapter.add(dcPlug);
+{
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5, 22, 24), M.black);
+  body.rotation.x = Math.PI / 2; body.position.copy(V(JACK[0], JACK[1] - 18, JACK[2])); dcPlug.add(body); register("adapter", body);
+  const tipM = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 8, 16), M.alu);
+  tipM.rotation.x = Math.PI / 2; tipM.position.copy(V(JACK[0], JACK[1] - 5, JACK[2])); dcPlug.add(tipM); register("adapter", tipM, false);
+}
+const dcCable = new THREE.Mesh(new THREE.BufferGeometry(), M.black); adapter.add(dcCable); dcCable.userData.part = "adapter";
+const mainsCable = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(40, -305, -2), V(10, -310, -14), V(-60, -350, -16), V(-160, -380, -16)]), 40, 2.6, 8), M.black);
+adapter.add(mainsCable); mainsCable.userData.part = "adapter";
+function setPlug(gap) {
+  dcPlug.position.z = -gap; // three z = world y (depth)
+  const end = JACK[1] - 29 - gap;
+  const c = new THREE.CatmullRomCurve3([V(150, -305, -2), V(172, -296, -14), V(150, -230, -14), V(JACK[0], Math.min(end - 40, -170), 4), V(JACK[0], end - 6, JACK[2]), V(JACK[0], end, JACK[2])]);
+  dcCable.geometry.dispose(); dcCable.geometry = new THREE.TubeGeometry(c, 60, 2, 8);
+}
+setPlug(0);
+// shipping box with open flaps and foam blocks
+const shipBox = new THREE.Group();
+shipBox.visible = false; // only shown in the manual's unpacking render
+scene.add(shipBox);
+const M_CARD = new THREE.MeshStandardMaterial({ color: 0xc9a072, roughness: 0.9 });
+const M_FOAM = new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.95 });
+{
+  const X0 = -185, X1 = 185, Y0 = -145, Y1 = 175, Z0 = -24, Z1 = 525, T = 4;
+  box("box", [X0, Y0, Z0], [X1, Y1, Z0 + T], M_CARD, shipBox);
+  box("box", [X0, Y0, Z0], [X0 + T, Y1, Z1], M_CARD, shipBox);
+  box("box", [X1 - T, Y0, Z0], [X1, Y1, Z1], M_CARD, shipBox);
+  box("box", [X0, Y0, Z0], [X1, Y0 + T, Z1], M_CARD, shipBox);
+  box("box", [X0, Y1 - T, Z0], [X1, Y1, Z1], M_CARD, shipBox);
+  const side = (sx) => { const g = new THREE.Group(); g.position.copy(V(sx > 0 ? X1 : X0, (Y0 + Y1) / 2, Z1)); g.rotation.z = sx * -0.45; shipBox.add(g); const m = new THREE.Mesh(new THREE.BoxGeometry(150, T, Y1 - Y0), M_CARD); m.position.set(sx * 75, 0, 0); g.add(m); register("box", m); };
+  side(1); side(-1);
+  const fb = (sy) => { const g = new THREE.Group(); g.position.copy(V(0, sy > 0 ? Y1 : Y0, Z1)); g.rotation.x = sy * 0.45; shipBox.add(g); const m = new THREE.Mesh(new THREE.BoxGeometry(X1 - X0, T, 150), M_CARD); m.position.set(0, 0, sy * 75); g.add(m); register("box", m); };
+  fb(1); fb(-1);
+  box("box", [-168, -125, 488], [-100, 160, 524], M_FOAM, shipBox);
+  box("box", [-10, -125, 488], [58, 160, 524], M_FOAM, shipBox);
+}
+// ---------------------------------------------------------------- liquids and screen drawing
+function levelOf(ml, r0, k) { const v = ml * 1000; if (v <= 0) return 0; return (Math.cbrt((3 * k * v) / Math.PI + r0 ** 3) - r0) / k; }
+function frustum(mesh, cx, cy, z0, r0, k, h) {
+  mesh.visible = h > 0.3;
+  if (!mesh.visible) return;
+  mesh.geometry.dispose();
+  mesh.geometry = new THREE.CylinderGeometry(r0 + k * h, r0, h, 48);
+  mesh.position.copy(V(cx, cy, z0 + h / 2));
+}
+const mix = (vols) => {
+  const t = vols.reduce((a, b) => a + b, 0) || 1;
+  const c = new THREE.Color(0, 0, 0);
+  vols.forEach((v, i) => { const d = new THREE.Color(DRINKS[i].color); c.r += (d.r * v) / t; c.g += (d.g * v) / t; c.b += (d.b * v) / t; });
+  return c;
+};
+const MIX = mix(DRINKS.map((d) => d.ml));
+const WATER = new THREE.Color(0xa9d4f5);
+let lastScreen = "";
+function drawScreen(mode, sel = -1, pressed = false, progress = 0) {
+  const keyStr = `${mode}|${sel}|${pressed}|${Math.round(progress * 40)}`;
+  if (keyStr === lastScreen) return;
+  lastScreen = keyStr;
+  const c = sctx, W = screenCanvas.width, H = screenCanvas.height;
+  c.fillStyle = THEMES[theme].screenBg; c.fillRect(0, 0, W, H);
+  c.direction = "rtl"; c.textAlign = "right"; c.fillStyle = "#e9eef6";
+  c.font = "600 54px system-ui, Arial";
+  const head = { setup: "התקנה", menu: "בחרו משקה", busy: "משקה בתהליך", ready: "המשקה מוכן" }[mode];
+  c.fillText(head, W - 40, 80);
+  if (mode === "setup") { c.font = "36px system-ui, Arial"; c.fillStyle = "#9fb2c8"; c.fillText("הכניסו את צינורות היניקה לבקבוקים", W - 40, 160); }
+  if (mode === "menu") {
+    MENU.forEach((name, i) => {
+      const y = 120 + i * 95;
+      c.fillStyle = i === sel ? "#1f6fd1" : "#1a2433"; c.beginPath(); c.roundRect(40, y, W - 80, 78, 16); c.fill();
+      c.direction = "ltr"; c.textAlign = "left"; c.fillStyle = "#e9eef6"; c.font = "40px system-ui, Arial"; c.fillText(name, 70, y + 52);
+      c.direction = "rtl"; c.textAlign = "right";
+    });
+    c.fillStyle = pressed ? "#3fbf6a" : "#2b3a50"; c.beginPath(); c.roundRect(W - 360, 410, 320, 70, 35); c.fill();
+    c.fillStyle = "#fff"; c.font = "600 36px system-ui, Arial"; c.fillText("אישור בחירה", W - 90, 457);
+  }
+  if (mode === "busy" || mode === "ready") {
+    c.direction = "ltr"; c.textAlign = "left"; c.font = "44px system-ui, Arial"; c.fillStyle = "#9fb2c8"; c.fillText(MENU[CHOSEN], 40, 80);
+    c.fillStyle = "#1a2433"; c.beginPath(); c.roundRect(40, 200, W - 80, 30, 15); c.fill();
+    c.fillStyle = mode === "ready" ? "#3fbf6a" : "#4fa3ff"; c.beginPath(); c.roundRect(40, 200, Math.max(30, (W - 80) * progress), 30, 15); c.fill();
+    c.direction = "rtl"; c.textAlign = "right"; c.fillStyle = "#e9eef6"; c.font = "36px system-ui, Arial";
+    c.fillText(mode === "ready" ? "אפשר לקחת את הכוס" : "נא להמתין", W - 40, 320);
+  }
+  screenTex.needsUpdate = true;
+}
+
+// ---------------------------------------------------------------- camera views
+const VIEWS = {
+  overview: { target: [0, 0, 220], cam: [620, 700, 560] },
+  controller: { target: [-70, -8, 425], cam: [60, 160, 560] },
+  bottles: { target: [55, -60, 220], cam: [330, 300, 360] },
+  screen: { target: [-79, 125, 440], cam: [-40, 420, 480] },
+  pumping: { target: [20, -10, 300], cam: [430, 420, 470] },
+  shake: { target: [0, 40, 200], cam: [430, 360, 300] },
+  cup: { target: [-40, 50, 240], cam: [180, 320, 330] },
+  pour: { target: [-40, 60, 115], cam: [160, 330, 210] },
+};
+const VIEW_SCALE = 1.5;
+const camFrom = new THREE.Vector3(), camTo = new THREE.Vector3(), tgtFrom = new THREE.Vector3(), tgtTo = new THREE.Vector3();
+let tween = 1;
+function flyTo(name, instant = false) {
+  const v = VIEWS[name];
+  camFrom.copy(camera.position); tgtFrom.copy(controls.target);
+  tgtTo.copy(V(...v.target)); camTo.copy(V(...v.cam)).sub(tgtTo).multiplyScalar(VIEW_SCALE * (innerWidth < innerHeight ? 1.5 : 1)).add(tgtTo);
+  tween = instant ? 1 : 0;
+  if (instant) { camera.position.copy(camTo); controls.target.copy(tgtTo); }
+}
+controls.addEventListener("start", () => { tween = 1; });
+
+// ---------------------------------------------------------------- highlight
+let highlightSet = new Set();
+function setHighlight(list) {
+  highlightSet = new Set(list);
+  for (const [part, meshes] of Object.entries(parts)) {
+    const on = highlightSet.has(part);
+    meshes.forEach((m) => m.children.forEach((c) => { if (c.userData.edge) c.material = on ? EDGE_ACCENT : M.edge; }));
+  }
+  document.getElementById("parts").innerHTML = list.map((p) => `<span data-part="${p}">${PART_NAMES[p]}</span>`).join("");
+}
+
+// ---------------------------------------------------------------- state per step
+let step = 0, local = 0, presenting = false;
+const ease = (t) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
+function stateFor(s, t) {
+  const st = { insert: 1, screen: "busy", sel: CHOSEN, pressed: true, progress: 0, pumps: -1, dosed: [0, 0, 0], dz: 0, valve: false, glass: 0, wobble: 0, lidUp: 0 };
+  if (s === 0) { st.insert = ease(t / 2.6); st.screen = "setup"; }
+  if (s === 1) {
+    st.screen = t < 3.2 ? "menu" : "busy";
+    st.sel = t < 0.8 ? -1 : t < 1.6 ? 0 : t < 2.4 ? 1 : CHOSEN;
+    st.pressed = t > 2.7;
+    st.progress = 0.04;
+  }
+  if (s >= 2) st.dosed = DRINKS.map((d) => d.ml);
+  if (s === 2) {
+    const spans = [1.8, 1.3, 0.9]; let acc = 0.4;
+    st.dosed = DRINKS.map((d, i) => { const share = Math.min(1, Math.max(0, (t - acc) / spans[i])); if (t >= acc && t < acc + spans[i]) st.pumps = i; acc += spans[i] + 0.25; return d.ml * share; });
+    st.progress = 0.04 + 0.3 * (st.dosed.reduce((a, b) => a + b, 0) / TOTAL);
+    st.lidUp = ease(t / 0.8) * (1 - ease((t - 5.2) / 0.8));
+  }
+  if (s === 3) { const ramp = Math.min(1, t / 0.4); st.dz = ramp * 8 * (1 - Math.cos(2 * Math.PI * 3 * t)); st.progress = 0.34 + 0.3 * Math.min(1, t / STEPS[3].dur); st.wobble = 1; }
+  if (s === 4) { st.wobble = Math.exp(-t * 1.6); st.progress = 0.66; }
+  if (s === 5) { st.valve = t > 0.5; st.glass = TOTAL * ease((t - 0.6) / 3.2); st.progress = 0.7 + 0.28 * (st.glass / TOTAL); }
+  if (s === 6) { st.glass = TOTAL; st.screen = "ready"; st.progress = 1; }
+  if (s < 5) st.glass = 0;
+  return st;
+}
+const fmt = (v) => Math.round(v);
+const txt = (id, v) => { const el = document.getElementById(id); if (el.textContent !== v) el.textContent = v; };
+function apply(st, dt) {
+  // tubes
+  BOTTLES.forEach((b, i) => setTube(inletTubes[i], inletPoints(b, st.insert)));
+  const dzKey = Math.round(st.dz * 2) / 2, up = (st.lidLift || 0) + (st.tubeGap || 0);
+  if (apply.dz !== dzKey || apply.up !== up) { BOTTLES.forEach((b, i) => setTube(outletTubes[i], outletPoints(b, i, dzKey, up))); apply.dz = dzKey; apply.up = up; }
+  cupBody.position.y = st.cupLift || 0;
+  cupLid.position.y = st.lidLift || 0;
+  // shaker motion
+  shaker.position.y = st.dz;
+  setRod(st.dz);
+  // liquids
+  const inCup = st.dosed.reduce((a, b) => a + b, 0) - st.glass;
+  const cupK = (CUP.r1 - CUP.r0) / (CUP.z1 - CUP.z0);
+  frustum(cupLiquid, CUP.x, CUP.y, CUP.z0 + 2, CUP.r0 - 2, cupK, levelOf(Math.max(0, inCup), CUP.r0 - 2, cupK));
+  cupLiquid.material.color.copy(st.water ? WATER : mix(st.dosed));
+  bottleLiquids.forEach((l, i) => l.material.color.set(st.water ? WATER : DRINKS[i].color));
+  beads.forEach((g, gi) => g.children.forEach((b) => b.material.color.set(st.water ? WATER : DRINKS[gi].color)));
+  const w = st.wobble * 0.08;
+  cupLiquid.rotation.x = Math.sin(clock * 9) * w; cupLiquid.rotation.z = Math.cos(clock * 7) * w;
+  const gk = (GLASS.r1 - GLASS.r0) / (GLASS.z1 - GLASS.z0);
+  const gh = levelOf(st.glass, GLASS.r0 - 1.6, gk);
+  frustum(glassLiquid, GLASS.x, GLASS.y, GLASS.z0 + 4, GLASS.r0 - 1.6, gk, gh);
+  glassLiquid.material.color.copy(MIX);
+  stream.visible = st.valve && st.glass < TOTAL - 0.5;
+  if (stream.visible) { const top = NOZ_TIP[2], bot = GLASS.z0 + 4 + gh; stream.scale.y = top - bot; stream.position.copy(V(NOZ_TIP[0], NOZ_TIP[1] + 1, (top + bot) / 2)); stream.material.color.copy(MIX); }
+  BOTTLES.forEach((b, i) => setBottle(i, (st.bottleMl ?? 180) - st.dosed[i]));
+  // pumps
+  rotors.forEach((r, i) => { if (i === st.pumps) r.rotation.z += dt * 12; });
+  beads.forEach((g, i) => {
+    g.visible = i === st.pumps;
+    if (!g.visible) return;
+    const curve = outletTubes[i].userData.curve, inCurve = inletTubes[i].userData.curve;
+    g.children.forEach((bead, n) => {
+      const u = (n / g.children.length + clock * 0.45) % 1;
+      // first third along the inlet (bottle -> pump, reversed), rest along the outlet
+      if (u < 0.3) bead.position.copy(inCurve.getPointAt(1 - u / 0.3));
+      else bead.position.copy(curve.getPointAt((u - 0.3) / 0.7));
+    });
+  });
+  // valve indicator, lid, controller led
+  valveRing.material.color.set(st.valve ? 0x3fbf6a : 0xff5d6c);
+  lid.position.y = st.lidUp * 80 * (1 - xrayT);
+  const outs = [st.pumps === 0, st.pumps === 1, st.pumps === 2, step === 3, st.valve];
+  outLeds.forEach((led, n) => led.material.color.set(outs[n] ? [0xff8a3a, 0xff8a3a, 0xff8a3a, 0x4fa3ff, 0x3fbf6a][n] : 0x2a3a30));
+  txt("s-out", outs.some(Boolean) ? OUT_NAMES.filter((_, n) => outs[n]).join(", ") : "אין");
+  boardLed.material.color.set(st.pumps >= 0 || st.dz > 0 || st.valve ? (Math.sin(clock * 18) > 0 ? 0x3fbf6a : 0x1a3d26) : 0x3fbf6a);
+  // screen + status panel
+  drawScreen(st.screen, st.sel, st.pressed, st.progress);
+  txt("s-screen", { setup: "התקנה", menu: "תפריט", busy: "משקה בתהליך", ready: "המשקה מוכן" }[st.screen]);
+  txt("s-pumps", st.pumps >= 0 ? `משאבה ${st.pumps + 1} · ${DRINKS[st.pumps].name}` : "כבויות");
+  txt("s-motor", st.dz > 0.01 || (step === 3) ? "פועל" : "כבוי");
+  txt("s-valve", st.valve ? "פתוח" : "סגור");
+  txt("s-cup", `${fmt(Math.max(0, inCup))} מ"ל`);
+  txt("s-glass", `${fmt(st.glass)} מ"ל`);
+  document.getElementById("d-pumps").className = "dot" + (st.pumps >= 0 ? " on" : "");
+  document.getElementById("d-motor").className = "dot" + (step === 3 ? " on" : "");
+  document.getElementById("d-valve").className = "dot " + (st.valve ? "on" : "closed");
+}
+
+// ---------------------------------------------------------------- UI
+const nav = document.getElementById("nav");
+nav.innerHTML =
+  `<button id="prev" aria-label="שלב קודם">→</button><span class="sep"></span>` +
+  STEPS.map((s, i) => `<button class="step" data-i="${i}"><span class="n">${i + 1}</span><span class="t">${s.short}</span></button>`).join("") +
+  `<span class="sep"></span><button id="next" aria-label="שלב הבא">←</button>`;
+function go(i) {
+  step = (i + STEPS.length) % STEPS.length;
+  local = 0;
+  const s = STEPS[step];
+  document.getElementById("count").textContent = `שלב ${step + 1} מתוך ${STEPS.length}`;
+  document.getElementById("title").textContent = s.title;
+  document.getElementById("body").textContent = s.body;
+  nav.querySelectorAll(".step").forEach((b, n) => { b.toggleAttribute("aria-current", n === step); if (n === step) b.setAttribute("aria-current", "step"); b.classList.toggle("done", n < step); });
+  setHighlight(s.parts);
+  flyTo(s.view);
+}
+nav.addEventListener("click", (e) => { const b = e.target.closest(".step"); if (b) { stopPresent(); go(+b.dataset.i); } });
+document.getElementById("prev").onclick = () => { stopPresent(); go(step - 1); };
+document.getElementById("next").onclick = () => { stopPresent(); go(step + 1); };
+document.getElementById("reset").onclick = () => flyTo(STEPS[step].view);
+const presentBtn = document.getElementById("present");
+function stopPresent() { presenting = false; presentBtn.setAttribute("aria-pressed", "false"); presentBtn.textContent = "הצג ▸"; }
+presentBtn.onclick = () => { if (presenting) return stopPresent(); presenting = true; presentBtn.setAttribute("aria-pressed", "true"); presentBtn.textContent = "עצור ■"; go(0); };
+addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") { stopPresent(); go(step + 1); }
+  else if (e.key === "ArrowRight") { stopPresent(); go(step - 1); }
+  else if (e.key === " ") { e.preventDefault(); presentBtn.click(); }
+});
+// theme
+let theme = "dark";
+function setTheme(t) {
+  theme = t;
+  const T = THEMES[t];
+  document.body.dataset.theme = t;
+  scene.background = new THREE.Color(T.bg);
+  M.body.color.set(T.body); M.house.color.set(T.body); M.frame.color.set(T.frame); M.base.color.set(T.base); M.black.color.set(T.black); M.alu.color.set(T.alu); M.glass.color.set(T.glass);
+  M.edge.color.set(T.edge);
+  makeGrid(T.grid);
+  floor.material.opacity = t === "dark" ? 0.35 : 0.18;
+  if (PRINT) { scene.background = new THREE.Color(0xffffff); grid.visible = false; floor.visible = false; }
+  hemi.intensity = t === "dark" ? 1.0 : 1.4;
+  const btn = document.getElementById("theme");
+  btn.textContent = t === "dark" ? "מצב בהיר" : "מצב כהה";
+  btn.setAttribute("aria-pressed", String(t === "dark"));
+  lastScreen = "";
+  try { localStorage.setItem("cs3d-theme", t); } catch {}
+}
+document.getElementById("theme").onclick = () => setTheme(theme === "dark" ? "light" : "dark");
+// part picking
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tip = document.getElementById("tip");
+let down = null;
+renderer.domElement.addEventListener("pointerdown", (e) => (down = [e.clientX, e.clientY]));
+renderer.domElement.addEventListener("pointerup", (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  // the raycaster ignores visibility: skip hidden parts (the shipping box) and, in X-ray, the see-through housing
+  const shown = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+  const hit = ray.intersectObjects(pickable, false).find((h) => h.object.userData.part && shown(h.object) && !(xray && h.object.material === M.house));
+  if (!hit) { tip.style.display = "none"; return; }
+  tip.textContent = PART_NAMES[hit.object.userData.part];
+  tip.style.left = e.clientX + "px"; tip.style.top = e.clientY + "px"; tip.style.display = "block";
+  setHighlight([hit.object.userData.part]);
+  clearTimeout(tip.timer); tip.timer = setTimeout(() => { tip.style.display = "none"; setHighlight(STEPS[step].parts); }, 2200);
+});
+function fitView() { camera.aspect = innerWidth / innerHeight; if (!PRINT) camera.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight * 0.06), innerWidth, innerHeight); camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }
+addEventListener("resize", fitView);
+fitView();
+
+// ---------------------------------------------------------------- X-ray of the upper housing
+let xray = false, xrayT = 0;
+const xrayBtn = document.getElementById("xray");
+function setXray(on) {
+  xray = on;
+  xrayBtn.setAttribute("aria-pressed", String(on));
+  xrayBtn.textContent = on ? "הסתר בקר" : "הצג בקר";
+}
+xrayBtn.onclick = () => setXray(!xray);
+document.getElementById("parts").addEventListener("click", (e) => { if (e.target.closest('[data-part="controller"]')) { setXray(true); flyTo("controller"); } });
+addEventListener("keydown", (e) => { if (e.key === "x" || e.key === "X" || e.key === "ס") setXray(!xray); });
+(parts.housing || []).forEach((m) => { if (m.material === M.house) m.renderOrder = 10; });
+function updateXray(dt) {
+  xrayT += ((xray ? 1 : 0) - xrayT) * Math.min(1, dt * 6);
+  const op = 1 - 0.85 * xrayT;
+  M.house.opacity = op;
+  const see = op < 0.999;
+  if (M.house.transparent !== see) { M.house.transparent = see; M.house.depthWrite = !see; M.house.needsUpdate = true; }
+}
+
+// ---------------------------------------------------------------- pose API (manual renders)
+let posed = null;
+function applyVisibility(p) {
+  const hide = new Set(p.hide || []), only = p.only ? new Set(p.only) : null, show = new Set(p.show || []);
+  scene.traverse((o) => {
+    const part = o.userData.part;
+    if (!part || o.userData.edge) return;
+    let vis = only ? only.has(part) : !hide.has(part);
+    if ((part === "box" || part === "adapter") && !show.has(part) && !(only && only.has(part))) vis = false;
+    if (!vis) o.visible = false;
+  });
+}
+function fitTo(parts, dir, zoom = 1, shift = [0, 0, 0]) {
+  const bb = new THREE.Box3();
+  scene.updateMatrixWorld(true);
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.userData.part || o.userData.edge) return;
+    if (parts && !parts.includes(o.userData.part)) return;
+    for (let q = o; q; q = q.parent) if (!q.visible) return;
+    bb.expandByObject(o);
+  });
+  const c = bb.getCenter(new THREE.Vector3()), r = bb.getBoundingSphere(new THREE.Sphere()).radius;
+  c.add(V(...shift));
+  const d = V(...dir).normalize();
+  const fov = THREE.MathUtils.degToRad(camera.fov) / 2, fit = Math.min(fov, Math.atan(Math.tan(fov) * camera.aspect));
+  camera.position.copy(c).addScaledVector(d, r / Math.sin(fit) / zoom);
+  controls.target.copy(c);
+  camera.lookAt(c);
+}
+function pose(p) {
+  posed = p;
+  tween = 1;
+  if (p.theme) setTheme(p.theme);
+  setXray(!!p.xray);
+  xrayT = p.xray ? 1 : 0; updateXray(0.001);
+  M.house.opacity = p.xray ? 0.15 : 1;
+  setPlug(p.plugGap || 0);
+  step = p.step ?? 6;
+  const st = Object.assign(stateFor(step, p.t ?? 99), p.state || {});
+  scene.traverse((o) => { if (o.userData.part && !o.userData.edge) o.visible = true; });
+  apply(st, 0);
+  if (!p.beads) beads.forEach((g) => (g.visible = false));
+  rotors.forEach((r, i) => (r.rotation.z = 0.4 + i));
+  lid.position.y = (p.lidUp || 0) * 80;
+  shipBox.visible = (p.show || []).includes("box") || !!(p.only && p.only.includes("box"));
+  applyVisibility(p);
+  setHighlight(p.highlight || []);
+  if (p.cam) { camera.position.copy(V(...p.cam)); controls.target.copy(V(...p.target)); camera.lookAt(controls.target); }
+  else fitTo(p.fit, p.dir || [0.9, 1.2, 0.75], p.zoom || 1, p.shift || [0, 0, 0]);
+  camera.updateMatrixWorld();
+  renderer.render(scene, camera);
+  const project = (w) => { const v = V(...w).project(camera); return [Math.round(((v.x + 1) / 2) * innerWidth * 10) / 10, Math.round(((1 - v.y) / 2) * innerHeight * 10) / 10]; };
+  const out = { w: innerWidth, h: innerHeight, marks: {}, paths: {} };
+  for (const [k, w] of Object.entries(p.marks || {})) out.marks[k] = project(w);
+  for (const [k, ws] of Object.entries(p.paths || {})) out.paths[k] = ws.map(project);
+  const bb = [1e9, 1e9, -1e9, -1e9], box3 = new THREE.Box3(), v = new THREE.Vector3();
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.userData.part || o.userData.edge) return;
+    for (let q = o; q; q = q.parent) if (!q.visible) return;
+    box3.setFromObject(o);
+    for (let n = 0; n < 8; n++) {
+      v.set(n & 1 ? box3.max.x : box3.min.x, n & 2 ? box3.max.y : box3.min.y, n & 4 ? box3.max.z : box3.min.z).project(camera);
+      const x = ((v.x + 1) / 2) * innerWidth, y = ((1 - v.y) / 2) * innerHeight;
+      bb[0] = Math.min(bb[0], x); bb[1] = Math.min(bb[1], y); bb[2] = Math.max(bb[2], x); bb[3] = Math.max(bb[3], y);
+    }
+  });
+  out.bbox = bb.map((n) => Math.round(n));
+  window.__anchors = out;
+  return JSON.stringify(out);
+}
+
+// ---------------------------------------------------------------- loop
+let clock = 0, last = performance.now();
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now; clock += dt; local += dt;
+  if (tween < 1) {
+    tween = Math.min(1, tween + dt / 1.4);
+    const e = 1 - Math.pow(1 - tween, 3);
+    camera.position.lerpVectors(camFrom, camTo, e);
+    controls.target.lerpVectors(tgtFrom, tgtTo, e);
+  }
+  if (posed) { controls.update(); renderer.render(scene, camera); requestAnimationFrame(frame); return; }
+  updateXray(dt);
+  const s = STEPS[step];
+  const t = reduced ? s.dur : Math.min(local, s.dur + (step === 3 ? 1e9 : 0));
+  apply(stateFor(step, step === 3 ? local : t), dt);
+  document.getElementById("progress").style.width = `${Math.min(1, local / s.dur) * 100}%`;
+  if (presenting && local > s.dur + 1.8) { if (step === STEPS.length - 1) stopPresent(); else go(step + 1); }
+  controls.update();
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+let saved = null;
+try { saved = localStorage.getItem("cs3d-theme"); } catch {}
+const asked = new URLSearchParams(location.search).get("theme");
+setTheme(asked === "light" || asked === "dark" ? asked : saved === "light" ? "light" : "dark");
+flyTo("overview", true);
+go(+(new URLSearchParams(location.search).get("step") || 1) - 1);
+requestAnimationFrame(frame);
+if (new URLSearchParams(location.search).get("xray") === "1") setXray(true);
+window.__cs3d = { go, setTheme, setXray, pose };
+</script>
+</body>
+</html>
